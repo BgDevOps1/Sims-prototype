@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="MediaGrab" android:textSize="28sp" android:textStyle="bold" />
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            android:text="Paste a video link, pick MP4 or MP3, download." />
+
+        <EditText
+            android:id="@+id/urlInput"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:hint="https://www.youtube.com/watch?v=..."
+            android:inputType="textUri" android:maxLines="3" />
+
+        <Button
+            android:id="@+id/pasteButton" style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Paste from clipboard" />
+
+        <RadioGroup
+            android:id="@+id/formatGroup"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:orientation="horizontal">
+            <RadioButton
+                android:id="@+id/radioMp4"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:checked="true" android:text="MP4 (video)" />
+            <RadioButton
+                android:id="@+id/radioMp3"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="24dp" android:text="MP3 (audio)" />
+        </RadioGroup>
+
+        <Button
+            android:id="@+id/downloadButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:text="Download" />
+
+        <ProgressBar
+            android:id="@+id/progressBar" style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:max="100" />
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:text="Starting engine…" />
+
+        <Button
+            android:id="@+id/updateButton" style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" android:text="Update download engine" />
+        <TextView
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:text="If downloads suddenly fail, tap “Update download engine” (YouTube changes often).\n\nOnly download content you own or have permission to save. Respect the site's terms and copyright law." />
+    </LinearLayout>
+</ScrollView>
