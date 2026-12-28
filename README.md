@@ -17,3 +17,10 @@ Copy the APK to your phone, open it, and allow "Install unknown apps". Needs And
 - First launch unpacks the engine (~100 MB, takes a moment).
 - If downloads start failing, tap **Update download engine** (sites change often).
 - Only download content you own or have permission to save.
+
+## PC version (offline, Windows)
+`desktop/` is a Go app: double-click `MediaGrab.exe`, it opens its UI in your browser (served from 127.0.0.1 only).
+Tabs: **Download** (paste link, MP4/MP3) and **Library** (play, save, delete what you've downloaded).
+Needs `tools/yt-dlp.exe`, `tools/ffmpeg.exe`, `tools/ffprobe.exe` next to the exe.
+
+    cd desktop && GOOS=windows GOARCH=amd64 go build -ldflags "-s -w -H=windowsgui" -o MediaGrab.exe .

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MediaGrab</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f5fb;--card:#fff;--fg:#1c1b22;--mut:#6b6978;--pri:#6750a4;--bd:#dcd8e8}
+@media(prefers-color-scheme:dark){:root{--bg:#141318;--card:#1f1d26;--fg:#ece9f5;--mut:#9b97ad;--pri:#b9a4ff;--bd:#35323f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,Segoe UI,sans-serif;display:grid;place-items:start center;min-height:100vh;padding:32px 16px}
+main{width:min(640px,100%);background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:28px}
+h1{margin:0 0 4px;font-size:28px}p.sub{margin:0 0 20px;color:var(--mut)}
+input[type=text]{width:100%;padding:12px 14px;font-size:16px;border:1px solid var(--bd);border-radius:10px;background:transparent;color:var(--fg)}
+input[type=text]:focus{outline:2px solid var(--pri);border-color:transparent}
+.row{display:flex;gap:12px;align-items:center;margin:14px 0;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.seg label{padding:8px 18px;cursor:pointer}.seg input{display:none}
+.seg input:checked+span{font-weight:700;color:var(--pri)}
+.seg label:has(input:checked){background:color-mix(in srgb,var(--pri) 14%,transparent)}
+button{font:inherit;border:0;border-radius:10px;padding:11px 20px;cursor:pointer;background:var(--pri);color:#fff}
+@media(prefers-color-scheme:dark){button{color:#1c1b22}}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--bd)}
+button:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:4px;margin:0 0 20px;border-bottom:1px solid var(--bd)}
+.tabs button{background:transparent;color:var(--mut);border-radius:10px 10px 0 0;padding:10px 18px;border-bottom:3px solid transparent}
+.tabs button.on{color:var(--pri);border-bottom-color:var(--pri);font-weight:700}
+.hide{display:none}
+.lib{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px}
+.item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .mt{color:var(--mut);font-size:12px}
+.item button{padding:6px 12px;font-size:14px}
+#player{width:100%;margin:10px 0;border-radius:10px;max-height:320px}
+.bar{height:10px;border-radius:5px;background:var(--bd);overflow:hidden;margin-top:18px}
+.bar>div{height:100%;width:0;background:var(--pri);transition:width .2s}
+#status{margin-top:10px;color:var(--mut);word-break:break-word;min-height:1.5em}
+#status.err{color:#d3302f}#status.ok{color:#1d8a4b}
+footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--bd);font-size:13px;color:var(--mut)}
+</style></head><body><main>
+<h1>MediaGrab</h1><p class="sub">Paste a video link, pick MP4 or MP3, download. Runs entirely on this PC.</p>
+<div class="tabs"><button class="on" id="tabDl">Download</button><button id="tabLib">Library</button></div>
+<section id="paneDl">
+<input id="url" type="text" placeholder="https://www.youtube.com/watch?v=..." autofocus>
+<div class="row">
+ <div class="seg"><label><input type="radio" name="f" value="mp4" checked><span>MP4 video</span></label><label><input type="radio" name="f" value="mp3"><span>MP3 audio</span></label></div>
+ <button id="go">Download</button>
+</div>
+<div class="bar"><div id="fill"></div></div>
+<div id="status">Checking tools…</div>
+<div class="row"><button class="ghost" id="folder">Open downloads folder</button><button class="ghost" id="upd">Update engine</button><button class="ghost" id="quit">Quit</button></div>
+</section>
+<section id="paneLib" class="hide">
+ <div class="row" style="margin-top:0"><div class="seg"><label><input type="radio" name="lf" value="all" checked><span>All</span></label><label><input type="radio" name="lf" value="audio"><span>Songs (MP3)</span></label><label><input type="radio" name="lf" value="video"><span>Videos (MP4)</span></label></div><button class="ghost" id="refresh">Refresh</button></div>
+ <div id="nowplaying"></div>
+ <div class="lib" id="lib"></div>
+</section>
+<footer id="foot"></footer>
+<footer style="border:0;margin:0;padding:0">If downloads suddenly fail, click “Update engine” (sites change often). Only download content you own or have permission to save.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+const say=(t,c='')=>{$('status').textContent=t;$('status').className=c};
+setInterval(()=>fetch('/api/ping'),5000);fetch('/api/ping');
+fetch('/api/info').then(r=>r.json()).then(i=>{
+  $('foot').textContent=`yt-dlp ${i.ytdlp} · ffmpeg ${i.ffmpeg?'ready':'MISSING (MP3/merging will fail)'} · saving to ${i.outDir}`;
+  say(i.ytdlp==='not found'?'yt-dlp was not found next to the app (tools folder).':'Ready.',i.ytdlp==='not found'?'err':'');
+});
+let busy=false;
+const setBusy=b=>{busy=b;$('go').disabled=b;$('upd').disabled=b};
+async function go(){
+  if(busy)return;
+  const url=$('url').value.trim(),fmt=document.querySelector('input[name=f]:checked').value;
+  if(!url)return say('Paste a link first.','err');
+  setBusy(true);$('fill').style.width='0';say('Starting…');
+  const r=await post('/api/download',{url,format:fmt});
+  if(!r.ok){setBusy(false);return say(await r.text(),'err')}
+  const {id}=await r.json();
+  const t=setInterval(async()=>{
+    const j=await (await fetch('/api/job?id='+id)).json();
+    $('fill').style.width=j.percent+'%';
+    if(j.state==='running')say(j.line);
+    else{clearInterval(t);setBusy(false);
+      if(j.state==='done')say('Done! '+j.line,'ok');else say(j.error,'err')}
+  },500);
+}
+$('go').onclick=go;$('url').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+$('folder').onclick=()=>post('/api/open-folder');
+$('quit').onclick=async()=>{await post('/api/quit');say('MediaGrab has stopped. You can close this tab.')};
+$('upd').onclick=async()=>{setBusy(true);say('Updating yt-dlp…');const r=await (await post('/api/update')).json();setBusy(false);say(r.message)};
+
+// ---- tabs + library ----
+function tab(t){const lib=t==='lib';$('paneDl').classList.toggle('hide',lib);$('paneLib').classList.toggle('hide',!lib);
+  $('tabDl').classList.toggle('on',!lib);$('tabLib').classList.toggle('on',lib);if(lib)loadLib()}
+$('tabDl').onclick=()=>tab('dl');$('tabLib').onclick=()=>tab('lib');
+const fmtSize=b=>b>1e9?(b/1e9).toFixed(2)+' GB':b>1e6?(b/1e6).toFixed(1)+' MB':Math.max(1,Math.round(b/1e3))+' KB';
+document.querySelectorAll('input[name=lf]').forEach(e=>e.onchange=loadLib);$('refresh').onclick=loadLib;
+async function loadLib(){
+  const f=document.querySelector('input[name=lf]:checked').value;
+  let items=await (await fetch('/api/library')).json();
+  if(f!=='all')items=items.filter(i=>i.kind===f);
+  const box=$('lib');box.textContent='';
+  if(!items.length){box.textContent='Nothing here yet. Download something first.';box.style.color='var(--mut)';return}
+  for(const i of items){
+    const row=document.createElement('div');row.className='item';
+    const nm=document.createElement('div');nm.className='nm';
+    nm.textContent=(i.kind==='audio'?'🎵 ':'🎬 ')+i.name;nm.title=i.name;
+    const mt=document.createElement('div');mt.className='mt';
+    mt.textContent=fmtSize(i.size)+' · '+new Date(i.time*1000).toLocaleDateString();
+    const play=document.createElement('button');play.textContent='Play';play.onclick=()=>playItem(i);
+    const sv=document.createElement('a');sv.href='/files/'+encodeURIComponent(i.name)+'?dl=1';
+    const sb=document.createElement('button');sb.className='ghost';sb.textContent='Save as…';sv.appendChild(sb);
+    const del=document.createElement('button');del.className='ghost';del.textContent='Delete';
+    del.onclick=async()=>{if(!confirm('Delete "'+i.name+'" from your PC?'))return;
+      await post('/api/delete',{name:i.name});$('nowplaying').textContent='';loadLib()};
+    const left=document.createElement('div');left.style.cssText='flex:1;min-width:0';left.append(nm,mt);
+    row.append(left,play,sv,del);box.appendChild(row);
+  }
+}
+function playItem(i){
+  const np=$('nowplaying');np.textContent='';
+  const el=document.createElement(i.kind==='audio'?'audio':'video');
+  el.id='player';el.controls=true;el.autoplay=true;el.src='/files/'+encodeURIComponent(i.name);
+  np.appendChild(el);el.scrollIntoView({block:'nearest'});
+}
+</script></body></html>
